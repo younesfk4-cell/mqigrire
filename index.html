@@ -13,7 +13,7 @@
 <title>Mincir – Mon coach minceur</title>
 <style>
 :root{--bg:#f4f6f5;--card:#fff;--txt:#1b1f1d;--mut:#6b7570;--pri:#16a34a;--pri2:#dcfce7;--warn:#ea580c;--bad:#dc2626;--bd:#e3e8e5;--blue:#2563eb}
-@media (prefers-color-scheme:dark){:root{--bg:#0f1412;--card:#1a211e;--txt:#eef2ef;--mut:#9aa6a0;--pri:#22c55e;--pri2:#14532d;--bd:#2a332f;--blue:#60a5fa}}
+html[data-th=dark]{--bg:#0f1412;--card:#1a211e;--txt:#eef2ef;--mut:#9aa6a0;--pri:#22c55e;--pri2:#14532d;--bd:#2a332f;--blue:#60a5fa}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font-family:-apple-system,system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt);padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 16px 8px;display:flex;align-items:center;justify-content:space-between}
@@ -71,6 +71,16 @@ nav button.on{color:var(--pri);font-weight:700}
 .toast.on{opacity:1}
 .motiv{background:linear-gradient(135deg,var(--pri),#0d9488);color:#fff;border:0}
 .motiv .mut{color:#e6fff0}
+.hero{background:var(--pri);color:#fff;border-radius:16px;padding:16px;text-align:center;margin-bottom:12px}
+.hero b{display:block;font-size:40px;line-height:1.1}
+.expl{font-size:15px;line-height:1.5;margin:0 0 10px}
+.kv{display:flex;gap:10px;align-items:flex-start;background:var(--bg);border-radius:12px;padding:10px 12px;margin-bottom:8px;font-size:15px;line-height:1.4}
+.kv .i{font-size:22px;line-height:1.1}
+.kv small{display:block;color:var(--mut);font-size:13px;margin-top:2px}
+.gauge{position:relative;height:14px;border-radius:7px;margin:26px 0 22px;background:linear-gradient(90deg,#60a5fa 0 11.7%,#22c55e 11.7% 33.3%,#eab308 33.3% 50%,#f97316 50% 66.7%,#ef4444 66.7% 83.3%,#b91c1c 83.3%)}
+.gauge .m{position:absolute;top:-24px;transform:translateX(-50%);font-size:12px;font-weight:700;white-space:nowrap}
+.gauge .m::after{content:"";position:absolute;left:50%;top:18px;width:4px;height:22px;margin-left:-2px;background:var(--txt);border-radius:2px}
+.gauge .m.g{top:auto;bottom:-24px}.gauge .m.g::after{top:-24px;background:var(--pri)}
 .badges{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
 .badge{text-align:center;font-size:11px;line-height:1.2;color:var(--mut)}
 .badge .e{font-size:28px;width:52px;height:52px;margin:0 auto 4px;border-radius:50%;background:var(--pri2);display:flex;align-items:center;justify-content:center}
@@ -221,8 +231,9 @@ nav button.on{color:var(--pri);font-weight:700}
 
 <!-- PLUS -->
 <section class="tab" id="t-more">
+  <div class="card" id="progCard" style="display:none"></div>
   <div class="card">
-    <h2>👤 Mon profil</h2>
+    <h2>👤 Mes infos</h2>
     <div class="grid2">
       <div><label>Sexe</label><select id="pSex"><option value="h">Homme</option><option value="f">Femme</option></select></div>
       <div><label>Âge</label><input id="pAge" type="number" inputmode="numeric"></div>
@@ -235,7 +246,7 @@ nav button.on{color:var(--pri);font-weight:700}
     <select id="pAct"><option value="1.2">Sédentaire (bureau, peu de marche)</option><option value="1.375">Légère (debout parfois, marche)</option><option value="1.55">Modérée (travail physique léger)</option><option value="1.725">Très active (travail physique)</option></select>
     <div style="height:12px"></div>
     <button class="btn" onclick="saveProfile()">Calculer mon programme</button>
-    <div id="pres" style="margin-top:12px"></div>
+    
   </div>
   <div class="card">
     <h2>🎯 Mes objectifs & habitudes</h2>
@@ -247,6 +258,7 @@ nav button.on{color:var(--pri);font-weight:700}
     <div style="height:8px"></div>
     <button class="btn sec" onclick="resetHabits()">Remettre les habitudes par défaut</button>
   </div>
+  <div class="card"><h2>🎨 Apparence</h2><div class="chips" id="themeChips"></div></div>
   <div class="card"><h2>💡 Conseils qui marchent</h2><div id="tips"></div></div>
   <div class="card">
     <h2>💾 Sauvegarde</h2>
@@ -375,7 +387,7 @@ function calc(){
   let target=Math.max(min,tdee-p.rate*7700/7);
   if(w<=p.g)target=tdee; // objectif atteint → maintien
   const imc=w/((p.h/100)**2);
-  return{w,bmr:r0(bmr),tdee:r0(tdee),target:r0(target/10)*10,prot:r0(Math.min(w,p.g+10)*1.6),water:Math.min(10,Math.ceil(w*30/250)),imc:r1(imc)};
+  return{w,bmr:r0(bmr),tdee:r0(tdee),target:r0(target/10)*10,prot:r0(Math.min(w,p.g)*1.6),water:Math.min(10,Math.ceil(w*30/250)),imc:r1(imc)};
 }
 function lastWeight(){const a=[...S.weights].sort((a,b)=>a.d<b.d?-1:1);return a.length?a[a.length-1].kg:null}
 function imcLbl(i){return i<18.5?['Insuffisance pondérale','warn']:i<25?['Corpulence normale','ok']:i<30?['Surpoids','warn']:['Obésité','bad']}
@@ -495,9 +507,9 @@ setInterval(()=>{if(S.fast.start&&tab==='fast')renderFast()},1000);
 function saveProfile(){const p={sex:$('pSex').value,age:+$('pAge').value,h:+$('pH').value,w:+$('pW').value,g:+$('pG').value,rate:+$('pRate').value,act:+$('pAct').value};
   if(!p.age||!p.h||!p.w||!p.g)return toast('Remplis tous les champs');
   if(p.g<18.5*(p.h/100)**2)toast('⚠️ Objectif sous le poids santé minimum');
-  const first=!S.profile;S.profile=p;if(!S.weights.length)S.weights.push({d:iso(new Date()),kg:p.w});save();render();if(first){toast('Programme prêt ! 🎯')}else toast('Profil mis à jour')}
+  const first=!S.profile;S.profile=p;if(!S.weights.length)S.weights.push({d:iso(new Date()),kg:p.w});save();render();if(first){toast('Programme prêt ! 🎯')}else toast('Programme mis à jour ✅');window.scrollTo({top:0,behavior:'smooth'})}
 function renderProfile(){const p=S.profile;if(p&&document.activeElement.tagName!=='INPUT'){$('pSex').value=p.sex;$('pAge').value=p.age;$('pH').value=p.h;$('pW').value=lastWeight()||p.w;$('pG').value=p.g;$('pRate').value=p.rate;$('pAct').value=p.act}
-  const c=calc();$('pres').innerHTML=c?`<div class="grid2"><div class="stat"><span class="mut">Métabolisme de base</span><b>${c.bmr} kcal</b></div><div class="stat"><span class="mut">Dépense / jour</span><b>${c.tdee} kcal</b></div><div class="stat" style="background:var(--pri2)"><span class="mut">🎯 À manger / jour</span><b>${c.target} kcal</b></div><div class="stat"><span class="mut">Protéines</span><b>${c.prot} g</b></div><div class="stat"><span class="mut">Eau</span><b>${r1(c.water*0.25)} L</b></div><div class="stat"><span class="mut">IMC</span><b>${c.imc}</b></div></div><p class="mut">Le sport noté s'ajoute à ton budget du jour. Mets à jour ton poids régulièrement : les objectifs s'ajustent tout seuls.</p>`:'';
+  const c=calc();renderProgCard(c);renderTheme();const _old=c?`<div class="grid2"><div class="stat"><span class="mut">Métabolisme de base</span><b>${c.bmr} kcal</b></div><div class="stat"><span class="mut">Dépense / jour</span><b>${c.tdee} kcal</b></div><div class="stat" style="background:var(--pri2)"><span class="mut">🎯 À manger / jour</span><b>${c.target} kcal</b></div><div class="stat"><span class="mut">Protéines</span><b>${c.prot} g</b></div><div class="stat"><span class="mut">Eau</span><b>${r1(c.water*0.25)} L</b></div><div class="stat"><span class="mut">IMC</span><b>${c.imc}</b></div></div><p class="mut">Le sport noté s'ajoute à ton budget du jour. Mets à jour ton poids régulièrement : les objectifs s'ajustent tout seuls.</p>`:'';
   $('tips').innerHTML=TIPS.map(t=>`<div class="tip"><b>${t[0]}</b>${t[1]}</div>`).join('')}
 
 // ---------- Sauvegarde ----------
@@ -643,6 +655,33 @@ function showProg(i){const p=PROGS[i];$('mpT').textContent=p.e+' '+p.name;$('mpI
   p.ex.forEach((x,j)=>anim($('mpA'+j),x));$('mpGo').onclick=()=>{closeProg();startWorkout(i)};$('mProg').classList.add('on')}
 function closeProg(){$('mProg').classList.remove('on');document.querySelectorAll('#mpList .anim').forEach(el=>anim(el,null))}
 
+
+// ---------- Programme expliqué ----------
+const nf=(v,d=0)=>Number(v).toLocaleString('fr-FR',{maximumFractionDigits:d});
+function imcCat(i){return i<18.5?'maigreur':i<25?'poids normal':i<30?'surpoids':i<35?'obésité modérée':i<40?'obésité sévère':'obésité massive'}
+function renderProgCard(c){const el=$('progCard');if(!c){el.style.display='none';return}el.style.display='block';
+  const p=S.profile,def=c.tdee-c.target,wk=def*7/7700,toLose=r1(c.w-p.g);
+  let when='';if(toLose>0&&wk>0){const weeks=Math.ceil(toLose/wk),d=new Date();d.setDate(d.getDate()+weeks*7);when=`<div class="kv"><span class="i">🏁</span><div>Objectif <b>${nf(p.g,1)} kg</b> : encore <b>${nf(toLose,1)} kg</b> à perdre<br>➜ atteignable vers <b>${d.toLocaleDateString('fr-FR',{month:'long',year:'numeric'})}</b><small>Environ ${weeks} semaines si tu respectes ton budget la plupart du temps.</small></div></div>`}
+  const floor=c.target<=(p.sex==='h'?1500:1200)+5;
+  const pos=i=>Math.max(1,Math.min(99,(i-15)/30*100)),imcG=r1(p.g/((p.h/100)**2));
+  el.innerHTML=`<h2>🎯 Ton programme</h2>
+   <div class="hero"><span style="font-size:14px;opacity:.9">À manger chaque jour</span><b>${nf(c.target)} kcal</b><span style="font-size:13px;opacity:.9">+ les calories du sport que tu notes</span></div>
+   ${toLose>0?`<p class="expl">Ton corps brûle environ <b>${nf(c.tdee)} kcal</b> par jour. En mangeant <b>${nf(c.target)} kcal</b>, il va chercher les <b>${nf(def)} kcal</b> qui manquent dans tes réserves de graisse.</p>
+   <div class="kv"><span class="i">📉</span><div>Perte attendue : <b>−${nf(wk,2)} kg par semaine</b><small>Soit environ −${nf(wk*4.3,1)} kg par mois.</small></div></div>${when}`
+   :`<p class="expl">🎉 Tu es à ton objectif ! Ce chiffre te permet de <b>garder ton poids</b>.</p>`}
+   ${floor?'<p class="mut">ℹ️ Ton budget est au minimum conseillé : on ne descend pas plus bas pour rester en bonne santé.</p>':''}
+   <h2 style="margin-top:16px">📋 Chaque jour, vise :</h2>
+   <div class="kv"><span class="i">🍗</span><div><b>${c.prot} g de protéines</b><small>À répartir sur tes repas : œufs, poulet, poisson, thon, skyr, lentilles… Ça cale et ça protège tes muscles.</small></div></div>
+   <div class="kv"><span class="i">💧</span><div><b>${nf(c.water*0.25,1)} L d'eau</b><small>= ${c.water} verres de 25 cl. Le compteur est sur l'accueil.</small></div></div>
+   <div class="kv"><span class="i">👣</span><div><b>${nf(S.settings.steps)} pas</b><small>Une marche de 30 à 45 min suffit pour y arriver. Modifiable plus bas.</small></div></div>
+   <h2 style="margin-top:16px">❤️ Ton IMC</h2>
+   <div class="gauge"><span class="m" style="left:${pos(c.imc)}%">Toi : ${nf(c.imc,1)}</span>${toLose>0?`<span class="m g" style="left:${pos(imcG)}%">Objectif : ${nf(imcG,1)}</span>`:''}</div>
+   <p class="expl">Aujourd'hui : <b>${nf(c.imc,1)}</b> (${imcCat(c.imc)}).${toLose>0?` À ${nf(p.g,1)} kg, il passera à <b>${nf(imcG,1)}</b>.`:''}</p>
+   ${c.imc>=30&&toLose>0?`<p class="mut" style="margin-top:0">💪 Bonne nouvelle : perdre seulement 5 à 10 % de ton poids (${nf(c.w*0.05)} à ${nf(c.w*0.1)} kg) améliore déjà beaucoup la tension, le sucre dans le sang, les articulations et le sommeil.${c.imc>=35?' Avec un IMC au-dessus de 35, en parler à ton médecin est une bonne idée : il peut t\'accompagner.':''}</p>`:''}
+   <details style="margin-top:6px"><summary class="mut">Comment c'est calculé ?</summary><p class="mut">Au repos complet (respirer, cœur, cerveau…), ton corps brûle <b>${nf(c.bmr)} kcal</b>. Avec tes activités de la journée, ça monte à <b>${nf(c.tdee)} kcal</b>. 1 kg de graisse ≈ 7 700 kcal. Formule de Mifflin-St Jeor. Les objectifs se mettent à jour tout seuls quand tu te pèses.</p></details>`}
+function applyTheme(){const t=S.settings.theme||'light',dark=t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.th=dark?'dark':'light';document.querySelector('meta[name=theme-color]').content=dark?'#0f1412':'#16a34a'}
+function renderTheme(){const t=S.settings.theme||'light';$('themeChips').innerHTML=[['light','☀️ Clair'],['dark','🌙 Sombre'],['auto','📱 Comme le téléphone']].map(([k,l])=>`<button class="chip ${t===k?'on':''}" onclick="S.settings.theme='${k}';save();applyTheme();renderTheme()">${l}</button>`).join('')}
+
 // ---------- Bilan ----------
 let bilanP=7;
 function dayStats(k){const x=S.days[k];if(!x)return{e:0,b:0,w:0,h:0,log:false};
@@ -711,7 +750,7 @@ function renderBadges(){const s=allStats();
   renderGoals()}
 
 // ---------- Init ----------
-migrate();
+migrate();applyTheme();matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme);
 $('actType').innerHTML=ACTS.map((a,i)=>`<option value="${i}">${a[0]}</option>`).join('');
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js');
 render();
