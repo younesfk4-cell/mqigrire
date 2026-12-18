@@ -696,26 +696,29 @@ function renderBilan(){
   let bars=D.map((x,i)=>{if(!x.log)return'';const over=x.e>goal+x.b;return`<rect x="${5+i*bw+bw*.15}" y="${Y(x.e)}" width="${bw*.7}" height="${h-20-Y(x.e)}" rx="${Math.min(4,bw*.3)}" fill="${over?'var(--warn)':'var(--pri)'}"/>`}).join('');
   const lab=D.map((x,i)=>{const d=new Date(x.k+'T12:00');if(bilanP===7)return`<text x="${5+i*bw+bw/2}" y="${h-4}" font-size="11" text-anchor="middle" fill="var(--mut)">${'DLMMJVS'[d.getDay()]}</text>`;return(i%5===0||i===D.length-1)?`<text x="${5+i*bw+bw/2}" y="${h-4}" font-size="10" text-anchor="middle" fill="var(--mut)">${d.getDate()}</text>`:''}).join('');
   const svg=`<svg viewBox="0 0 ${w} ${h}" width="100%"><line x1="0" x2="${w}" y1="${Y(goal)}" y2="${Y(goal)}" stroke="var(--mut)" stroke-dasharray="5 4"/><text x="${w-4}" y="${Y(goal)-4}" font-size="10" text-anchor="end" fill="var(--mut)">objectif ${goal}</text>${bars}${lab}</svg>`;
-  const avg=L.length?r0(L.reduce((a,x)=>a+x.e,0)/L.length):0,inT=L.filter(x=>x.e<=goal+x.b).length;
+  const today=iso(new Date()),F=L.filter(x=>x.k!==today),A=D.filter(x=>x.k!==today&&S.days[x.k]),T=D.find(x=>x.k===today);
+  const avg=F.length?r0(F.reduce((a,x)=>a+x.e,0)/F.length):null,inT=F.filter(x=>x.e<=goal+x.b).length;
   const sport=r0(D.reduce((a,x)=>a+x.b,0)),wk=S.workouts.filter(x=>x.d>=keys[0]).length;
-  const water=r1(D.reduce((a,x)=>a+x.w,0)/D.length*0.25),hab=S.habits.length?r0(D.reduce((a,x)=>a+x.h,0)/(D.length*S.habits.length)*100):0;
-  const stepsAvg=r0(D.reduce((a,x)=>a+(x.steps||0),0)/D.length);
-  const deficit=L.reduce((a,x)=>a+((c?c.tdee:goal)+x.b-x.e),0),fatKg=r1(deficit/7700);
-  const W=[...S.weights].sort((a,b)=>a.d<b.d?-1:1),before=W.filter(x=>x.d<keys[0]).pop()||W.find(x=>x.d>=keys[0]),last=W[W.length-1];
-  const dW=before&&last&&last.d>=keys[0]?r1(last.kg-before.kg):null;
-  let msg;const pct=L.length?inT/L.length:0;
-  if(!L.length)msg='Commence à noter tes repas pour un bilan complet.';else if(pct>=.8)msg='🔥 Excellent ! Tu restes dans ton objectif presque tous les jours. Continue comme ça.';else if(pct>=.5)msg='👍 Bon travail. Quelques jours au-dessus : regarde ce qui les a causés (sorties, grignotage…).';else msg='💡 Beaucoup de jours au-dessus de l\'objectif. Choisis UNE habitude à améliorer cette semaine.';
-  if(L.length<D.length*0.5&&L.length)msg+=' Note tes repas plus souvent pour un bilan plus juste.';
-  $('bilan').innerHTML=`<div class="mut">Calories par jour</div>${svg}
+  const avgOf=f=>A.length?A.reduce((a,x)=>a+f(x),0)/A.length:null;
+  const water=avgOf(x=>x.w),stepsAvg=avgOf(x=>x.steps||0),hab=S.habits.length?avgOf(x=>x.h/S.habits.length*100):null;
+  const deficit=F.reduce((a,x)=>a+((c?c.tdee:goal)+x.b-x.e),0),fatKg=r1(Math.max(0,deficit)/7700);
+  const W=[...S.weights].sort((a,b)=>a.d<b.d?-1:1),inP=W.filter(x=>x.d>=keys[0]),before=W.filter(x=>x.d<keys[0]).pop()||inP[0],last=W[W.length-1];
+  const dW=before&&last&&last.d>=keys[0]&&last!==before?r1(last.kg-before.kg):null;
+  let msg;const pct=F.length?inT/F.length:0;
+  if(F.length<3)msg=`📅 Ton bilan sera fiable après <b>3 jours complets</b> notés (tu en as ${F.length}/3). La journée d'aujourd'hui n'est pas comptée tant qu'elle n'est pas finie. Continue à noter tes repas !`;
+  else if(pct>=.8)msg='🔥 Excellent ! Tu restes dans ton objectif presque tous les jours. Continue comme ça.';else if(pct>=.5)msg='👍 Bon travail. Quelques jours au-dessus : regarde ce qui les a causés (sorties, grignotage…).';else msg='💡 Beaucoup de jours au-dessus de l\'objectif. Choisis UNE habitude à améliorer cette semaine.';
+  const per=bilanP===7?'7 derniers jours':'30 derniers jours',dash='<b>–</b>',st=(t,v,sub,cl='')=>`<div class="stat"><span class="mut">${t}</span>${v===null?dash:`<b class="${cl}">${v}</b>`}<span class="mut" style="font-size:12px;display:block;margin-top:2px">${sub}</span></div>`;
+  $('bilan').innerHTML=`<div class="mut">Calories mangées par jour (barre verte = dans l'objectif, orange = au-dessus)</div>${svg}
+   ${T&&T.log?`<div class="kv" style="margin-top:6px"><span class="i">🕐</span><div>Aujourd'hui (en cours) : <b>${nf(T.e)} kcal</b> mangées<small>Il te reste environ ${nf(Math.max(0,goal+T.b-T.e))} kcal pour aujourd'hui.</small></div></div>`:''}
    <div class="grid2" style="margin-top:8px">
-    <div class="stat"><span class="mut">Moyenne / jour</span><b>${avg} kcal</b></div>
-    <div class="stat"><span class="mut">Dans l'objectif</span><b>${inT} / ${L.length} j</b></div>
-    <div class="stat"><span class="mut">Poids</span><b class="${dW===null?'':dW<=0?'ok':'bad'}">${dW===null?'–':(dW>0?'+':'')+dW+' kg'}</b></div>
-    <div class="stat"><span class="mut">Graisse perdue (estim.)</span><b>${L.length?Math.max(0,fatKg)+' kg':'–'}</b></div>
-    <div class="stat"><span class="mut">Sport</span><b>${sport} kcal</b><span class="mut">${wk} séance${wk>1?'s':''}</span></div>
-    <div class="stat"><span class="mut">Pas / jour</span><b>${stepsAvg.toLocaleString('fr-FR')}</b></div>
-    <div class="stat"><span class="mut">Eau / jour</span><b>${water} L</b></div>
-    <div class="stat"><span class="mut">Habitudes</span><b>${hab} %</b></div>
+    ${st('Moyenne mangée',avg===null?null:nf(avg)+' kcal',avg===null?'après 1 jour complet':'par jour complet noté')}
+    ${st("Jours dans l'objectif",F.length?inT+' / '+F.length:null,F.length?'jours complets notés':'après 1 jour complet')}
+    ${st('Évolution du poids',dW===null?null:(dW>0?'+':dW<0?'−':'')+nf(Math.abs(dW),1)+' kg',dW===null?'pèse-toi encore pour comparer':'sur les '+per,dW===null?'':dW<=0?'ok':'bad')}
+    ${st('Graisse brûlée',F.length?'≈ '+nf(fatKg,1)+' kg':null,F.length?'estimation selon tes calories':'après 1 jour complet')}
+    ${st('Sport',nf(sport)+' kcal',wk+' séance'+(wk>1?'s':'')+' · '+per)}
+    ${st('Pas',stepsAvg===null?null:nf(stepsAvg),stepsAvg===null?'après 1 jour complet':'en moyenne par jour')}
+    ${st('Eau',water===null?null:nf(water*0.25,1)+' L',water===null?'après 1 jour complet':'en moyenne par jour')}
+    ${st('Habitudes',hab===null?null:r0(hab)+' %',hab===null?'après 1 jour complet':'des habitudes cochées')}
    </div><p style="margin:10px 0 0;font-size:14px;line-height:1.45">${msg}</p>`}
 
 // ---------- Badges & niveaux ----------
