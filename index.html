@@ -83,7 +83,11 @@ nav button.on{color:var(--pri);font-weight:700}
 .wk.on{display:flex}
 .wk.rest{background:#0c4a6e;color:#fff}.wk.rest .mut{color:#cfe8ff}
 .wk .name{font-size:28px;font-weight:800;margin:6px 0}
-.wk .tm{font-size:72px;font-weight:800;font-variant-numeric:tabular-nums}
+.anim{color:var(--pri)}.anim svg{display:block}
+.wk.rest .anim{color:#7dd3fc}
+.exg{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.exg>div{background:var(--bg);border-radius:14px;padding:6px 6px 10px;text-align:center;font-size:13px;font-weight:600}
+.wk .tm{font-size:56px;font-weight:800;font-variant-numeric:tabular-nums}
 #scanBox{display:none;position:relative;margin-top:8px;border-radius:14px;overflow:hidden;background:#000}
 #scanBox video{width:100%;display:block;max-height:45vh;object-fit:cover}
 #scanBox .aim{position:absolute;left:10%;right:10%;top:40%;height:20%;border:3px solid #22c55e;border-radius:10px;box-shadow:0 0 0 999px #0006}
@@ -285,16 +289,24 @@ nav button.on{color:var(--pri);font-weight:700}
     <button class="btn sec" onclick="closeFood()">Fermer</button>
   </div>
 </div>
+<div class="modal" id="mProg" onclick="if(event.target===this)closeProg()">
+  <div class="sheet">
+    <h2 style="margin:0 0 4px" id="mpT"></h2><p class="mut" id="mpI" style="margin-top:0"></p>
+    <div class="exg" id="mpList"></div>
+    <div style="height:12px"></div>
+    <button class="btn" id="mpGo">▶ Commencer la séance</button><div style="height:8px"></div>
+    <button class="btn sec" onclick="closeProg()">Fermer</button>
+  </div>
+</div>
 <div class="wk" id="wk">
   <div class="row" style="justify-content:space-between"><span class="mut" id="wkProg"></span><button class="x" style="font-size:26px;color:inherit" onclick="stopWorkout()">✕</button></div>
   <div style="flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center">
     <div class="mut" id="wkPhase"></div>
     <div class="name" id="wkName"></div>
     <div class="mut" id="wkDesc" style="max-width:320px;min-height:40px"></div>
-    <div class="ring" style="width:220px;height:220px;margin-top:14px">
-      <svg width="220" height="220"><circle cx="110" cy="110" r="96" stroke="#8884" stroke-width="14" fill="none"/><circle id="wkRing" cx="110" cy="110" r="96" stroke="var(--pri)" stroke-width="14" fill="none" stroke-linecap="round" stroke-dasharray="603" stroke-dashoffset="0"/></svg>
-      <div><span class="tm" id="wkTime">0</span></div>
-    </div>
+    <div class="anim" id="wkAnim" style="width:min(80vw,300px);height:min(37vh,280px);margin-top:6px"></div>
+    <div class="tm" id="wkTime">0</div>
+    <div class="bar" style="width:min(80vw,300px);margin-top:0;background:#8883"><i id="wkBar" style="width:0"></i></div>
     <div class="mut" id="wkNext" style="margin-top:14px"></div>
   </div>
   <div class="grid2" id="wkBtns"><button class="btn sec" id="wkPause" onclick="pauseWorkout()">⏸ Pause</button><button class="btn" onclick="nextStep()">⏭ Passer</button></div>
@@ -550,7 +562,7 @@ function progMin(p){return Math.round((10+p.rounds*p.ex.length*(p.work+p.rest)-p
 function renderProgs(){
   const n=S.workouts.length;$('wkCount').textContent=n?n+' faite'+(n>1?'s':''):'';
   $('progs').innerHTML=PROGS.map((p,i)=>{const done=S.workouts.filter(w=>w.id===p.id).length;
-    return`<div class="prog"><div class="e">${p.e}</div><div style="flex:1"><b>${p.name}</b><div class="mut">${progMin(p)} min · ${p.lvl}${done?' · ✓ '+done+'×':''}</div></div><button class="sm" onclick="startWorkout(${i})">▶ Go</button></div>`}).join('')}
+    return`<div class="prog"><div class="e">${p.e}</div><div style="flex:1" onclick="showProg(${i})"><b>${p.name}</b><div class="mut">${progMin(p)} min · ${p.lvl}${done?' · ✓ '+done+'×':''}</div><div style="font-size:13px;color:var(--pri);font-weight:600;margin-top:2px">👁 Voir les exercices</div></div><button class="sm" onclick="startWorkout(${i})">▶ Go</button></div>`}).join('')}
 let W=null,wkInt=null,wakeLock=null,actx=null;
 function beep(f=880,d=.15){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=f;o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(.25,actx.currentTime);g.gain.exponentialRampToValueAtTime(.001,actx.currentTime+d);o.start();o.stop(actx.currentTime+d)}catch(e){}}
 async function startWorkout(i){const p=PROGS[i],steps=[{t:'prep',name:'Prépare-toi',sec:10,next:p.ex[0]}];
@@ -560,18 +572,76 @@ async function startWorkout(i){const p=PROGS[i],steps=[{t:'prep',name:'Prépare-
   showStep();clearInterval(wkInt);wkInt=setInterval(tick,1000)}
 function showStep(){const s=W.steps[W.i];$('wk').classList.toggle('rest',s.t!=='work');
   $('wkPhase').textContent=s.t==='work'?`Tour ${s.round}/${W.p.rounds}`:s.t==='prep'?W.p.name:'Respire 😮‍💨';
-  $('wkName').textContent=s.name;$('wkDesc').textContent=s.t==='work'?(EXD[s.name]||''):'';
+  $('wkName').textContent=s.name;$('wkDesc').textContent=s.t==='work'?(EXD[s.name]||''):'À suivre : '+s.next;anim($('wkAnim'),s.t==='work'?s.name:s.next);
   $('wkNext').textContent=s.next?'Ensuite : '+s.next:'Dernier exercice ! 💥';
   const doneW=W.steps.slice(0,W.i).filter(x=>x.t==='work').length;$('wkProg').textContent=`Exercice ${Math.min(W.total,doneW+(s.t==='work'?1:0))} / ${W.total}`;
-  $('wkTime').textContent=W.left;$('wkRing').style.strokeDashoffset=603*(1-W.left/s.sec);$('wkRing').style.stroke=s.t==='work'?'var(--pri)':'#38bdf8'}
+  $('wkTime').textContent=W.left;$('wkBar').style.width=(100*(1-W.left/s.sec))+'%';$('wkBar').style.background=s.t==='work'?'var(--pri)':'#38bdf8'}
 function tick(){if(W.paused)return;W.active++;W.left--;if(W.left<=3&&W.left>0)beep(520,.1);if(W.left<=0)return nextStep();showStep()}
 function nextStep(){W.i++;if(navigator.vibrate)navigator.vibrate(200);if(W.i>=W.steps.length)return finishWorkout(true);W.left=W.steps[W.i].sec;beep(W.steps[W.i].t==='work'?990:660,.3);showStep()}
 function pauseWorkout(){W.paused=!W.paused;$('wkPause').textContent=W.paused?'▶ Reprendre':'⏸ Pause'}
 function stopWorkout(){if(W.active>=180){if(confirm('Arrêter la séance ? Ce que tu as fait sera enregistré.'))finishWorkout(false)}else if(confirm('Arrêter la séance ?'))closeWorkout()}
-function closeWorkout(){clearInterval(wkInt);$('wk').classList.remove('on','rest');$('wkPause').textContent='⏸ Pause';if(wakeLock){wakeLock.release().catch(()=>{});wakeLock=null}W=null}
+function closeWorkout(){clearInterval(wkInt);anim($('wkAnim'),null);$('wk').classList.remove('on','rest');$('wkPause').textContent='⏸ Pause';if(wakeLock){wakeLock.release().catch(()=>{});wakeLock=null}W=null}
 function finishWorkout(full){const min=Math.max(1,Math.round(W.active/60)),w=lastWeight()||(S.profile&&S.profile.w)||75,kcal=r0(W.p.met*w*min/60*0.9);
   const k=iso(new Date()),d=day(k);d.acts.push({name:'Séance : '+W.p.name,min,kcal});if(min>=15)d.habits.move=true;
   S.workouts.push({d:k,id:W.p.id,min,kcal,full});save();const nm=W.p.name;closeWorkout();beep(1200,.5);render();toast(full?`🎉 Séance terminée ! +${kcal} kcal`:`Séance enregistrée : ${min} min`)}
+
+
+// ---------- Animations des exercices ----------
+const ST={T:180,ua1:8,fa1:14,ua2:-6,fa2:2,th1:0,sh1:0,th2:0,sh2:0,lift:0,hx:0};
+const P=o=>Object.assign({},ST,o);
+const sw=o=>{const r=Object.assign({},o);[['ua1','ua2'],['fa1','fa2'],['th1','th2'],['sh1','sh2']].forEach(([a,b])=>{r[a]=o[b];r[b]=o[a]});return r};
+const walk=(th,sh,lift)=>{const a=P({th1:th,sh1:sh,ua1:-28,fa1:-8,ua2:32,fa2:85,lift});return[a,P({ua1:2,ua2:2,fa1:20,fa2:20}),sw(a),P({ua1:2,ua2:2,fa1:20,fa2:20})]};
+const armsUp=k=>k.map(x=>Object.assign({},x,{ua1:172,fa1:178,ua2:166,fa2:172}));
+const plankHi={T:115,ua1:0,fa1:0,ua2:2,fa2:2,th1:-65,sh1:-65,th2:-63,sh2:-63};
+const lunge=P({th1:82,sh1:0,th2:-22,sh2:-90,ua1:-12,fa1:-12,ua2:12,fa2:12});
+const bridgeD=P({T:-90,th1:120,sh1:40,th2:122,sh2:42,ua1:90,fa1:90,ua2:92,fa2:92});
+const sideP={T:115,ua1:0,fa1:0,ua2:180,fa2:180,th1:-65,sh1:-65,th2:-63,sh2:-63};
+const ANIM={
+ 'Marche sur place':{d:420,k:walk(55,-5,0)},
+ 'Marche rapide sur place':{d:260,k:walk(62,-10,2)},
+ 'Montées de genoux':{d:230,k:walk(95,5,7)},
+ 'Montées de genoux lentes':{d:650,k:walk(88,5,0)},
+ "Marche + bras en l'air":{d:420,k:armsUp(walk(50,-5,0))},
+ 'Talons-fesses':{d:250,k:(()=>{const a=P({th1:8,sh1:-160,ua1:-25,fa1:-5,ua2:30,fa2:80,lift:4});return[a,P({}),sw(a),P({})]})()},
+ 'Squats':{d:900,k:[P({ua1:10,fa1:10,ua2:6,fa2:6}),P({T:145,th1:88,sh1:-28,th2:86,sh2:-28,ua1:86,fa1:88,ua2:82,fa2:84})]},
+ 'Pompes contre un mur':{d:950,wall:'r',k:[P({T:160,th1:-20,sh1:-20,th2:-19,sh2:-19,ua1:78,fa1:78,ua2:75,fa2:75}),P({T:150,th1:-30,sh1:-30,th2:-29,sh2:-29,ua1:25,fa1:125,ua2:22,fa2:122})]},
+ 'Fentes alternées':{d:700,a:'hip',k:[P({ua1:-12,fa1:-12,ua2:12,fa2:12}),lunge,P({ua1:-12,fa1:-12,ua2:12,fa2:12}),sw(lunge)]},
+ 'Fentes arrière':{d:750,a:'hip',k:[P({ua1:-12,fa1:-12,ua2:12,fa2:12}),lunge,P({ua1:-12,fa1:-12,ua2:12,fa2:12}),sw(lunge)]},
+ 'Gainage sur les genoux':{d:1400,a:'hip',k:[P({T:102,ua1:0,fa1:90,ua2:3,fa2:92,th1:-52,sh1:-92,th2:-50,sh2:-90}),P({T:105,ua1:0,fa1:90,ua2:3,fa2:92,th1:-49,sh1:-92,th2:-47,sh2:-90})]},
+ 'Gainage planche':{d:1400,a:'hip',k:[P({T:103,ua1:0,fa1:90,ua2:3,fa2:92,th1:-77,sh1:-77,th2:-75,sh2:-75}),P({T:105,ua1:0,fa1:90,ua2:3,fa2:92,th1:-75,sh1:-75,th2:-73,sh2:-73})]},
+ 'Mountain climbers':{d:300,a:'hip',k:[P(Object.assign({},plankHi,{th1:60,sh1:-70})),P(Object.assign({},plankHi,{th2:60,sh2:-70}))]},
+ 'Pompes':{d:900,ax:42,k:[P(plankHi),P({T:100,ua1:-64,fa1:63,ua2:-62,fa2:65,th1:-79,sh1:-79,th2:-77,sh2:-77})]},
+ 'Burpees':{d:520,a:'hip',k:[P({}),P({T:128,th1:95,sh1:-30,th2:93,sh2:-30,ua1:15,fa1:15,ua2:12,fa2:12}),P(plankHi),P({T:128,th1:95,sh1:-30,th2:93,sh2:-30,ua1:15,fa1:15,ua2:12,fa2:12}),P({ua1:172,fa1:178,ua2:166,fa2:172,lift:20})]},
+ 'Jumping jacks':{d:380,a:'mid',f:1,k:[P({ua1:-12,fa1:-8,ua2:12,fa2:8,th1:-4,sh1:-4,th2:4,sh2:4}),P({ua1:-158,fa1:-172,ua2:158,fa2:172,th1:-24,sh1:-24,th2:24,sh2:24,lift:8})]},
+ 'Pas chassés':{d:300,a:'hip',f:1,k:[[-25,1],[-10,0],[5,1],[20,0],[5,1],[-10,0]].map(([x,o])=>P({hx:x,ua1:-25,fa1:-150,ua2:25,fa2:150,th1:o?-16:-3,sh1:o?-16:-3,th2:o?16:3,sh2:o?16:3,lift:o?0:5}))},
+ 'Boxe dans le vide':{d:330,k:[P({T:172,th1:18,sh1:10,th2:-18,sh2:-10,ua1:90,fa1:90,ua2:40,fa2:150}),P({T:172,th1:18,sh1:10,th2:-18,sh2:-10,ua1:40,fa1:150,ua2:88,fa2:90})]},
+ 'Chaise contre le mur':{d:1500,a:'hip',wall:'l',k:[P({th1:90,sh1:0,th2:88,sh2:0,ua1:30,fa1:88,ua2:28,fa2:86}),P({T:178,th1:90,sh1:0,th2:88,sh2:0,ua1:32,fa1:90,ua2:30,fa2:88})]},
+ 'Pont fessier':{d:1000,a:'hip',k:[bridgeD,P({T:-70,th1:95,sh1:10,th2:97,sh2:12,ua1:80,fa1:88,ua2:82,fa2:90})]},
+ 'Superman':{d:1100,a:'hip',k:[P({T:-90,ua1:-90,fa1:-90,ua2:-92,fa2:-92,th1:90,sh1:90,th2:92,sh2:92}),P({T:-103,ua1:-110,fa1:-112,ua2:-112,fa2:-114,th1:100,sh1:104,th2:102,sh2:106})]},
+ 'Crunchs':{d:800,a:'hip',k:[P({T:-92,th1:120,sh1:40,th2:122,sh2:42,ua1:95,fa1:95,ua2:97,fa2:97}),P({T:-128,th1:120,sh1:40,th2:122,sh2:42,ua1:108,fa1:112,ua2:110,fa2:114})]},
+ 'Relevés de jambes':{d:1000,a:'hip',k:[P({T:-90,ua1:90,fa1:90,ua2:92,fa2:92,th1:86,sh1:86,th2:88,sh2:88}),P({T:-90,ua1:90,fa1:90,ua2:92,fa2:92,th1:176,sh1:176,th2:178,sh2:178})]},
+ 'Bicycle crunch':{d:450,a:'hip',k:[P({T:-115,ua1:-170,fa1:-20,ua2:-165,fa2:-15,th1:165,sh1:95,th2:100,sh2:100}),P({T:-115,ua1:-170,fa1:-20,ua2:-165,fa2:-15,th2:165,sh2:95,th1:100,sh1:100})]},
+ 'Gainage latéral droit':{d:1400,a:'hip',f:1,k:[P(sideP),P(Object.assign({},sideP,{T:118,th1:-62,sh1:-62,th2:-60,sh2:-60}))]},
+ 'Gainage latéral gauche':{d:1400,a:'hip',f:1,flip:1,k:[P(sideP),P(Object.assign({},sideP,{T:118,th1:-62,sh1:-62,th2:-60,sh2:-60}))]}
+};
+function figPts(P,A){const R=Math.PI/180,L=(o,a,l)=>[o[0]+l*Math.sin(a*R),o[1]+l*Math.cos(a*R)];
+  const h=[0,0],s=L(h,P.T,46),hd=L(s,P.T,15),e1=L(s,P.ua1,25),w1=L(e1,P.fa1,23),e2=L(s,P.ua2,25),w2=L(e2,P.fa2,23),k1=L(h,P.th1,33),f1=L(k1,P.sh1,33),k2=L(h,P.th2,33),f2=L(k2,P.sh2,33);
+  const all=[h,s,e1,w1,e2,w2,k1,f1,k2,f2],my=Math.max(...all.map(p=>p[1]),hd[1]+6),dy=172-(P.lift||0)-my;
+  let dx;if(A.a==='mid')dx=100-(f1[0]+f2[0])/2;else if(A.a==='hip')dx=100+(P.hx||0);else dx=(A.ax||100)-(f2[1]>f1[1]+1?f2:f1)[0];
+  const m=p=>[p[0]+dx,p[1]+dy];return{h:m(h),s:m(s),hd:m(hd),e1:m(e1),w1:m(w1),e2:m(e2),w2:m(w2),k1:m(k1),f1:m(f1),k2:m(k2),f2:m(f2)}}
+function fig(P,A){const q=figPts(P,A),far=A.f?1:.4,n=v=>v.toFixed(1);
+  const ln=(a,b,w,o)=>`<line x1="${n(a[0])}" y1="${n(a[1])}" x2="${n(b[0])}" y2="${n(b[1])}" stroke-width="${w}"${o<1?` opacity="${o}"`:''}/>`;
+  let wall='';if(A.wall){if(A._wx==null){const z=figPts(A.k[0],A);A._wx=A.wall==='r'?Math.max(z.w1[0],z.w2[0])+7:z.s[0]-9}wall=`<line x1="${n(A._wx)}" y1="30" x2="${n(A._wx)}" y2="177" stroke-width="5" opacity=".3"/>`}
+  return`<svg viewBox="0 0 200 182" width="100%" height="100%" preserveAspectRatio="xMidYMid meet"><g stroke="currentColor" stroke-linecap="round" fill="none"><line x1="6" y1="177" x2="194" y2="177" stroke-width="3" opacity=".25"/>${wall}<g${A.flip?' transform="translate(200 0) scale(-1 1)"':''}>${ln(q.h,q.k2,9,far)}${ln(q.k2,q.f2,8,far)}${ln(q.s,q.e2,8,far)}${ln(q.e2,q.w2,7,far)}${ln(q.h,q.s,11,1)}${ln(q.h,q.k1,9,1)}${ln(q.k1,q.f1,8,1)}${ln(q.s,q.e1,8,1)}${ln(q.e1,q.w1,7,1)}<circle cx="${n(q.hd[0])}" cy="${n(q.hd[1])}" r="11" fill="currentColor" stroke="none"/></g></g></svg>`}
+const AT=new Map();let aRAF=null;
+const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+function lerpP(a,b,f){const r={};for(const k in a)r[k]=a[k]+(b[k]-a[k])*f;return r}
+function anim(el,name){if(!el)return;const cur=AT.get(el);if(name&&ANIM[name]){if(cur&&cur.n===name)return;AT.set(el,{n:name,t0:performance.now()})}else{AT.delete(el);el.innerHTML='';return}if(!aRAF)aRAF=requestAnimationFrame(aLoop)}
+function aLoop(t){AT.forEach((v,el)=>{if(!el.isConnected){AT.delete(el);return}const A=ANIM[v.n],n=A.k.length,ph=((t-v.t0)/A.d)%n,i=Math.floor(ph);el.innerHTML=fig(lerpP(A.k[i],A.k[(i+1)%n],ease(ph-i)),A)});aRAF=AT.size?requestAnimationFrame(aLoop):null}
+function showProg(i){const p=PROGS[i];$('mpT').textContent=p.e+' '+p.name;$('mpI').textContent=`${progMin(p)} min · ${p.rounds} tour${p.rounds>1?'s':''} · ${p.work} s d'effort${p.rest?' / '+p.rest+' s de repos':''}`;
+  $('mpList').innerHTML=p.ex.map((x,j)=>`<div><div class="anim" id="mpA${j}" style="height:120px"></div>${x}<div class="mut" style="font-weight:400;font-size:12px;margin-top:3px">${EXD[x]||''}</div></div>`).join('');
+  p.ex.forEach((x,j)=>anim($('mpA'+j),x));$('mpGo').onclick=()=>{closeProg();startWorkout(i)};$('mProg').classList.add('on')}
+function closeProg(){$('mProg').classList.remove('on');document.querySelectorAll('#mpList .anim').forEach(el=>anim(el,null))}
 
 // ---------- Bilan ----------
 let bilanP=7;
